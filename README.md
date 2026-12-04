@@ -6,7 +6,7 @@ Dheemanth Joshi and Vikas Somayajula
 
 - **Report:** [`report/main.pdf`](report/main.pdf)
 - **Slides:** [`slides/slides.pdf`](slides/slides.pdf) (10-slide talk); [`slides/slides_detailed.pdf`](slides/slides_detailed.pdf) (full 29-slide version)
-- **Video:** *(YouTube link to be added)*
+- **Video:** [https://www.youtube.com/watch?v=PxYCT-6EQic](https://www.youtube.com/watch?v=PxYCT-6EQic) (7-minute version; the full presentation is in the same playlist)
 
 ## Summary
 
