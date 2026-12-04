@@ -5,7 +5,7 @@ CSCE 642: Deep Reinforcement Learning, Texas A&M University, Fall 2026. Course p
 Dheemanth Joshi and Vikas Somayajula
 
 - **Report:** [`report/main.pdf`](report/main.pdf)
-- **Slides:** [`slides/slides.pdf`](slides/slides.pdf)
+- **Slides:** [`slides/slides.pdf`](slides/slides.pdf) (10-slide talk); [`slides/slides_detailed.pdf`](slides/slides_detailed.pdf) (full 29-slide version)
 - **Video:** *(YouTube link to be added)*
 
 ## Summary
