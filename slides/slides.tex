@@ -59,7 +59,7 @@
             \item \key{migrated} to the next server: downtime and a cost \emph{now}, lower delay \emph{later}.
           \end{itemize}
         \item In every slot, each server also splits its bandwidth (BRBs) and compute (CRBs) among its users.
-        \item \textbf{Our capstone:} a DDPG agent took both decisions, and a simple proportional rule \alert{beat it}: 535 vs.\ 353.
+        \item \textbf{Our capstone:} a DDPG agent took both decisions, and a simple proportional rule (shares in proportion to demand) \alert{beat it}: 535 vs.\ 353.
       \end{itemize}
     \end{column}
     \begin{column}{0.42\textwidth}
@@ -90,18 +90,49 @@
 % =====================================================================
 \section{Capstone = contextual bandit}
 
-\begin{frame}{1. The capstone's next state never depended on the action}
-  \textbf{Capstone state and action} (server $i$, slot $t$):
-  \vspace{-4pt}
-  \[
-    S_t=\Big[\underbrace{\{V_{j,k,t}\},\;W_t,\;X_{i-1,t},\;Y_{i+1,t}}_{\text{\alert{replayed from a file: autocorrelated, but no action changes it}}}\Big],
-    \qquad
-    a_t=\big[\{b_{j,k,t}\},\;\{c_{k,t}\},\;y_{i,t},\;x_{i,t}\big]
-  \]
-  \vspace{-2pt}
+\begin{frame}{1. The capstone formulation (server $i$, slot $t$)}
+  \begin{columns}[T]
+    \begin{column}{0.49\textwidth}
+      \centering
+      $S_t=\big[\{V_{j,k,t}\},\;W_t,\;X_{i-1,t},\;Y_{i+1,t}\big]$\\[4pt]
+      \footnotesize
+      \begin{tabularx}{\linewidth}{lX}
+        \toprule
+        \multicolumn{2}{l}{\textbf{State}} \\ \midrule
+        $V_{j,k,t}$ & vehicles under RSU $j$ running service $k$ \\
+        $W_t$ & vehicles about to leave server $i$'s coverage \\
+        $X_{i-1,t}$ & migrations arriving from the previous server \\
+        $Y_{i+1,t}$ & CRBs reserved by the next server \\ \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \centering
+      $a_t=\big[\{b_{j,k,t}\},\;\{c_{k,t}\},\;y_{i,t},\;x_{i,t}\big]$\\[4pt]
+      \footnotesize
+      \begin{tabularx}{\linewidth}{lX}
+        \toprule
+        \multicolumn{2}{l}{\textbf{Action}} \\ \midrule
+        $b_{j,k,t}$ & share of RSU $j$'s BRBs given to service $k$ \\
+        $c_{k,t}$ & share of server $i$'s CRBs given to service $k$ \\
+        $y_{i,t}$ & CRBs reserved for incoming migrations \\
+        $x_{i,t}$ & vehicles migrated to the next server \\ \bottomrule
+      \end{tabularx}
+    \end{column}
+  \end{columns}
+  \vspace{8pt}
   \begin{itemize}
-    \item A migration $x$ only shrinks the \emph{same slot's} compute denominator:\;
-      $C_k\big/\big(c_{k,t}/(\textstyle\sum_j V_{j,k,t}-x_{i,k,t})\big)$. Free, instant, and it leaves no trace.
+    \item \textbf{Reward:} $R_t=\sum_v U_{v,t}$, the utility of each vehicle's delay: 1 below $\tau=0.35$\,s, falling linearly to 0 at $\tau_{\max}=0.5$\,s.
+    \item \textbf{Delay} = upload time (BRBs) + compute time $C_k\big/\big(c_{k,t}/(\textstyle\sum_j V_{j,k,t}-x_{i,k,t})\big)$, where $C_k$ is service $k$'s compute requirement.
+    \item \alert{Every state entry was read from a pre-generated time series} (traffic + forecast noise), not computed by a simulator.
+  \end{itemize}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{1. \ldots and its next state never depended on the action}
+  \begin{itemize}
+    \item $S_{t+1}$ is the \key{next row of the file}, whatever $a_t$ was. The series is autocorrelated, so $S_t$ does predict the coming traffic, but \alert{no action changes it}.
+    \item $X$ and $Y$ should depend on decisions (migrations, reservations), but they were replayed too.
+    \item A migration $x$ only shrinks the \emph{same slot's} compute denominator $\sum_j V_{j,k,t}-x_{i,k,t}$: free, instant, and it leaves no trace in later slots.
   \end{itemize}
   \begin{block}{A contextual bandit: planning has nothing to gain}
     \vspace{-8pt}
@@ -115,37 +146,43 @@
       \Rightarrow\;\arg\max_a Q^*(s,a)=\arg\max_a r(s,a)
     \]
     \vspace{-6pt}
-    \vspace{-6pt}
   \end{block}
+  \small With $\gamma=0.98$ the agent is asked to plan where planning cannot help, and bootstrapping only adds variance to the critic's targets.
 \end{frame}
 
 % =====================================================================
 \begin{frame}{1. Proof: on the capstone benchmark, the myopic agent wins}
-  \begin{columns}[c]
-    \begin{column}{0.56\textwidth}
-      \centering\small
-      Capstone benchmark, 50 test episodes, 10 seeds\\[3pt]
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \centering\footnotesize
+      Capstone benchmark, 50 test episodes, mean of 10 seeds\\[2pt]
       \begin{tabular}{lcc}
         \toprule
         \textbf{Policy} & $\boldsymbol{\gamma=0.98}$ & $\boldsymbol{\gamma=0}$ \\ \midrule
-        Capstone DDPG (original) & 353.2 & 341.2 \\
-        + standardized inputs & 507.3 & \up{597.0} \\
-        + linear critic, std.\ inputs & 499.9 & \up{593.4} \\ \midrule
-        Proportional rule & \multicolumn{2}{c}{534.9} \\ \bottomrule
-      \end{tabular}
+        Capstone DDPG, as published & 353.2 & 341.2 \\
+        \quad with linear critic output & 323.7 & -- \\
+        \quad with softmax action heads & 163.4 & -- \\
+        \quad with standardized inputs & 507.3 & \up{597.0} \\
+        \quad with linear critic + std.\ inputs & 499.9 & \up{593.4} \\
+        \quad with all three fixes & 397.4 & 450.8 \\ \midrule
+        Uniform rule, migrate 50\% & \multicolumn{2}{c}{434.8} \\
+        Proportional rule, migrate 50\% & \multicolumn{2}{c}{534.9} \\ \bottomrule
+      \end{tabular}\\[3pt]
+      \raggedright\scriptsize Each fix is applied to the published agent on its own (rows are not cumulative). Rules: equal shares, or shares in proportion to demand; both migrate half of the departing vehicles $W_t$.
     \end{column}
-    \begin{column}{0.42\textwidth}
+    \begin{column}{0.43\textwidth}
+      \footnotesize
+      \textbf{The published agent} had a ReLU on the critic output, sigmoid actions normalized into splits afterwards, and L2-normalized inputs. \textbf{The fixes:}
       \begin{itemize}
-        \item Fixing the inputs: 353 $\to$ 507.
-        \item Wherever learning works, \key{$\gamma=0$ wins}: 597 vs.\ 507, and it beats the rule.
-        \item Exactly what the bandit argument predicts.
-        \item Also: the capstone critic's ReLU output is dead at \alert{37\%} of initializations.
+        \item \key{Linear critic}: no ReLU on $Q$. The ReLU is dead (outputs 0 everywhere, so no actor gradient) at \alert{37\%} of initializations.
+        \item \key{Softmax heads}: one softmax per split.
+        \item \key{Standardized inputs}: each feature minus its training mean, over its s.d. L2 normalization erased the total load.
       \end{itemize}
+      \textbf{Result:} inputs were the main problem (353 $\to$ 507), and wherever learning works, \key{$\gamma=0$ wins} (597 vs.\ 507), beating the rule, as the bandit argument predicts.
     \end{column}
   \end{columns}
-  \vspace{10pt}
-  \begin{alertblock}{Lesson}
-    To ask whether planning helps, \textbf{the action must reach the next state.}
+  \begin{alertblock}{}
+    \centering To ask whether planning helps, \textbf{the action must reach the next state.}
   \end{alertblock}
 \end{frame}
 
@@ -257,6 +294,39 @@
 \end{frame}
 
 % =====================================================================
+\begin{frame}{Baselines: the rules and the per-slot oracle}
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}
+      \small A \key{rule} = a resource split + a migration rule, named \texttt{split:migration}, e.g.\ \emph{triage:late}.\\[3pt]
+      \footnotesize
+      \begin{tabularx}{\linewidth}{lX}
+        \toprule
+        \multicolumn{2}{l}{\textbf{Splits} (server A, every slot)} \\ \midrule
+        uniform & each service gets $\frac13$ of each RSU's BRBs and of A's CRBs \\
+        proportional & BRBs $\propto$ vehicles per service; CRBs $\propto$ users $\times$ compute need $C_k$ (the capstone heuristic) \\
+        triage & BRBs $\propto$ vehicles $\times$ upload size $L_k$; CRBs: exhaustive search for this slot's best split (a myopic optimizer) \\ \midrule
+        \multicolumn{2}{l}{\textbf{Migration rules}} \\ \midrule
+        edge & migrate when the vehicle is $<1$ slot from the zone edge: the last slot before it crosses \\
+        late & migrate once the vehicle has crossed: the first slot after \\ \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.41\textwidth}
+      \begin{block}{Per-slot oracle}
+        \footnotesize
+        CMA-ES maximizes \emph{this slot's} reward $r_t(s_t,a)$ with the true simulator.
+        \begin{itemize}
+          \item \key{Myopic oracle}: chooses split and migrations. Migrates 0.88/slot, scores 681.
+          \item \key{Oracle:late}: chooses the split; the late rule migrates. 1170.4, our strongest baseline.
+        \end{itemize}
+        The best \emph{myopic} policy we can build, \alert{not} an upper bound.
+      \end{block}
+      \footnotesize
+      \textbf{Best rule:} triage:late in the corridor (1152.6), triage:edge on the 2D grid (1267).
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
 \begin{frame}{2. Why the agent must plan}
   \small
   A vehicle on A will cross into B's zone next slot:\\[4pt]
@@ -282,7 +352,7 @@
 % =====================================================================
 \section{DRL methods}
 
-\begin{frame}{3. Agents and baselines}
+\begin{frame}{3. DRL agents, and why TD3}
   \begin{columns}[T]
     \begin{column}{0.5\textwidth}
       \textbf{Agents} (our PyTorch code)
@@ -290,12 +360,12 @@
         \item Continuous action (splits + fractions) $\Rightarrow$ \key{actor-critic}, softmax per split, sigmoid per fraction.
         \item DDPG, \key{TD3}, SAC, PPO (Dirichlet / Beta), and the capstone's per-user DQN.
         \item \key{Every agent at $\gamma=0.98$ and $\gamma=0$}: the pair isolates the value of planning.
-        \item 10 seeds, 7 settings, final policies, paired CIs.
+        \item 10 seeds, 7 settings, final policies (no checkpoint picking), paired CIs.
       \end{itemize}
-      \textbf{Baselines}
+      \textbf{Training and evaluation}
       \begin{itemize}\footnotesize
-        \item Rules, split:migration. Splits uniform, proportional, \emph{triage}; \emph{edge} = slot before crossing, \emph{late} = slot after.
-        \item \key{Per-slot oracle}: CMA-ES on the true simulator, slot by slot. Best \emph{myopic} policy, \alert{not} an upper bound.
+        \item 1{,}500 episodes per run.
+        \item Every agent, rule and oracle is scored on the same 20 test episodes (100 for the headline).
       \end{itemize}
     \end{column}
     \begin{column}{0.47\textwidth}
