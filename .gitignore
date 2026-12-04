@@ -1,0 +1,14 @@
+.venv/
+runs/
+__pycache__/
+.pytest_cache/
+.DS_Store
+*.csv
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.fdb_latexmk
+report/*.fls
+report/*.log
+report/*.out
+report/build.log
