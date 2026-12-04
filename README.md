@@ -60,14 +60,14 @@ recreate them, and the evaluation scripts write the JSON files in `results/` tha
 | Report | Command |
 |---|---|
 | Table 1, the open-loop diagnosis | `.venv/bin/python scripts/diagnose_open_loop.py` |
-| Rule and oracle baselines (Tables 5, 6) | `.venv/bin/python scripts/eval_baselines.py --sweep c_mig 0.2 0.5 1` |
+| Rule and oracle baselines (Tables 7, 8) | `.venv/bin/python scripts/eval_baselines.py --sweep c_mig 0.2 0.5 1` |
 | All RL runs: 10 seeds, 7 settings (about 450 runs) | `.venv/bin/python scripts/run_proposal_experiments.py` |
-| RL against the rules, every setting (Table 5, Figure 5) | `.venv/bin/python scripts/proposal_tables.py` |
-| Headline, 100 test episodes (Table 6) | `.venv/bin/python scripts/eval_100.py` |
-| Migration timing (Table 7, Figure 4) | `.venv/bin/python scripts/analyse_behaviour.py` |
-| Service-level metrics (Table 8) | `.venv/bin/python scripts/eval_metrics.py` |
+| RL against the rules, every setting (Table 7, Figure 5) | `.venv/bin/python scripts/proposal_tables.py` |
+| Headline, 100 test episodes (Table 8) | `.venv/bin/python scripts/eval_100.py` |
+| Migration timing (Table 9, Figure 4) | `.venv/bin/python scripts/analyse_behaviour.py` |
+| Service-level metrics (Table 10) | `.venv/bin/python scripts/eval_metrics.py` |
 | Generalization across settings | `.venv/bin/python scripts/generalise.py` |
-| RL migrations with the oracle's split (Table 9) | `.venv/bin/python scripts/rl_plus_oracle.py` |
+| RL migrations with the oracle's split (Table 11) | `.venv/bin/python scripts/rl_plus_oracle.py` |
 | 2D grid extension (Figure 7) | `.venv/bin/python scripts/grid_tables.py`, `.venv/bin/python scripts/llm_search.py` (needs Anthropic API credentials) |
 | All figures | `.venv/bin/python scripts/make_figures.py --style neurips` |
 
