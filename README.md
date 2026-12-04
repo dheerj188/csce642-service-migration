@@ -83,6 +83,6 @@ A single TD3 run takes about 6 minutes:
   The code here includes a Python port of it (`mec/env.py`, `mec/ddpg.py`, `mec/dqn.py`), which is tested against the Julia original.
 - **Libraries.** PyTorch, NumPy, SciPy, Gymnasium, pycma, Matplotlib, pytest, and the Anthropic Python SDK
   for the LLM extension. No RL library code is used.
-- **AI use.** We used Claude (Anthropic), through Claude Code, to write most of the new code and run the
-  experiments, under our direction. We wrote the report ourselves and used Claude to restructure and rephrase it. Claude is also part of the method of
+- **AI use.** Claude (Anthropic), through Claude Code, wrote the new code and ran the experiments, under our
+  direction. We also used it to restructure and rephrase the report. Claude is also part of the method of
   the grid extension. See the AI Usage Statement in the report.
