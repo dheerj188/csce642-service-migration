@@ -94,7 +94,7 @@
   \textbf{Capstone state and action} (server $i$, slot $t$):
   \vspace{-4pt}
   \[
-    S_t=\Big[\underbrace{\{V_{j,k,t}\},\;W_t,\;X_{i-1,t},\;Y_{i+1,t}}_{\text{\alert{all replayed from a pre-generated time series}}}\Big],
+    S_t=\Big[\underbrace{\{V_{j,k,t}\},\;W_t,\;X_{i-1,t},\;Y_{i+1,t}}_{\text{\alert{replayed from a file: autocorrelated, but no action changes it}}}\Big],
     \qquad
     a_t=\big[\{b_{j,k,t}\},\;\{c_{k,t}\},\;y_{i,t},\;x_{i,t}\big]
   \]
@@ -559,6 +559,25 @@ def policy(s):
       \end{itemize}
     \end{column}
   \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{6. What ``TD3 anchored to a policy'' means (TD3+BC)}
+  \begin{enumerate}
+    \setlength{\itemsep}{5pt}
+    \item \key{Warm-up} (2{,}000 steps): act with the reference policy $\pi_{\mathrm{ref}}$ + small noise ($\sigma=0.1$) instead of at random; store $\pi_{\mathrm{ref}}(s)$ with every transition.
+    \item \key{Behavior cloning} (1{,}000 steps): fit the actor to those actions, so TD3 \emph{starts} as the reference.
+    \item \key{Anchored TD3} for the rest of training:
+  \end{enumerate}
+  \[
+    \mathcal{L}_\pi=\underbrace{-\lambda\,Q\big(s,\pi(s)\big)}_{\text{critic improves the policy}}
+    \;+\;\underbrace{\big\lVert\pi(s)-\pi_{\mathrm{ref}}(s)\big\rVert^2}_{\text{stay near the reference}},
+    \qquad \lambda=\frac{\alpha}{\overline{|Q|}},\;\;\alpha=2.5
+  \]
+  \begin{itemize}
+    \item Larger $\alpha$ trusts the critic more. References: the best LLM policy, or the edge rule ($\theta_g=1$).
+    \item Why: on the grid, plain TD3 \alert{drifts away} from good behavior even when it starts there. The anchor lets it refine a policy without forgetting it.
+  \end{itemize}
 \end{frame}
 
 % =====================================================================
