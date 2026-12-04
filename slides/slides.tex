@@ -12,6 +12,7 @@
 
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
+\usepackage{tabularx}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta,shapes.geometric}
 \graphicspath{{../results/figures/neurips/}}
@@ -93,35 +94,50 @@
 % ===================================================================== 3
 \begin{frame}{The capstone was a contextual bandit}
   \begin{columns}[T]
-    \begin{column}{0.52\textwidth}
+    \begin{column}{0.55\textwidth}
       \small
-      Vehicles leave their edge server: \key{migrate} the service (cost now) or serve it remotely (delay later). Each slot, also split bandwidth and compute.
+      Capstone model, server $i$, slot $t$:
+      \vspace{-10pt}
       \begin{align*}
         S_t&=\big[\{V_{j,k,t}\},\,W_t,\,X_{i-1,t},\,Y_{i+1,t}\big]\\
         a_t&=\big[\{b_{j,k,t}\},\,\{c_{k,t}\},\,y_{i,t},\,x_{i,t}\big]
       \end{align*}
+      \vspace{-14pt}
+      \footnotesize
+      \begin{tabularx}{\linewidth}{@{}l@{\;\;}X@{}}
+        \toprule
+        \multicolumn{2}{@{}l}{\textbf{State}} \\
+        $V_{j,k,t}$ & vehicles under RSU $j$ using service $k$ \\
+        $W_t$ & vehicles about to leave server $i$'s coverage \\
+        $X_{i-1,t}$ & migrations arriving from the previous server \\
+        $Y_{i+1,t}$ & compute (CRBs) reserved by the next server \\ \midrule
+        \multicolumn{2}{@{}l}{\textbf{Action}} \\
+        $b_{j,k,t}$ & RSU $j$'s bandwidth (BRB) share for service $k$ \\
+        $c_{k,t}$ & server $i$'s compute (CRB) share for service $k$ \\
+        $y_{i,t}$ & CRBs reserved for incoming migrations \\
+        $x_{i,t}$ & vehicles migrated to the next server \\ \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \small
       Every state entry was \alert{replayed from a file}:
       \begin{align*}
         &P(s_{t+1}\mid s_t,a_t)=P(s_{t+1}\mid s_t)\\
         \Rightarrow\;&\arg\max_a Q^*(s,a)=\arg\max_a r(s,a)
       \end{align*}
-      No action reaches the future, so planning cannot help.
-    \end{column}
-    \begin{column}{0.45\textwidth}
-      \centering\small
-      Capstone benchmark, 10 seeds\\[3pt]
+      \centering\footnotesize
       \begin{tabular}{lcc}
         \toprule
         \textbf{Policy} & $\boldsymbol{\gamma=0.98}$ & $\boldsymbol{\gamma=0}$ \\ \midrule
         Capstone DDPG & 353.2 & 341.2 \\
         Fixed DDPG & 507.3 & \up{597.0} \\ \midrule
         Proportional rule & \multicolumn{2}{c}{534.9} \\ \bottomrule
-      \end{tabular}\\[6pt]
-      \raggedright\footnotesize
-      Fixed = standardized inputs. Once learning works, the \key{myopic agent wins}, as a bandit predicts.
+      \end{tabular}\\[3pt]
+      \raggedright\scriptsize
+      10 seeds. Fixed = standardized inputs. Once learning works, the \key{myopic agent wins}, as a bandit predicts.
     \end{column}
   \end{columns}
-  \vspace{4pt}
+  \vspace{-2pt}
   \begin{alertblock}{}
     \centering To ask whether planning helps, \textbf{the action must reach the next state.}
   \end{alertblock}
@@ -129,27 +145,50 @@
 
 % ===================================================================== 4
 \begin{frame}{Rebuilding it into a sequential MDP}
-  \small
-  Live 10\,km corridor: server A (agent) $\to$ server B. Three consequences now carry over between slots: \key{placement}, \key{migration downtime}, \key{compute backlog}.
-  \[
-    S_t=\Big[\{n_{j,k,t}\},\;\hl{\{H_{i,k,t}\}},\;\hl{\{q_{k,t}\}},\;\hl{W^{(1)}_t,W^{(2)}_t},\;\hl{F^B_t},\;t/T\Big]
-  \]
-  \[
-    a_t=\big[\{b_{j,k,t}\},\;\{c_{k,t}\},\;\hl{\{m_{k,t}\}}\big],\qquad m_{k,t}\in[0,1]:\text{ fraction of candidates migrated \emph{now}}
-  \]
-  \[
-    s_{t+1}=f(s_t,\hl{a_t},\xi_t):\quad
-    \begin{aligned}
-      H_{A,k,t+1}&=H_{A,k,t}-\hl{M_{k,t}}-E_{A,k,t}+N_{k,t}\\
-      q_{k,t+1}&=\min\!\big(q_{\max},\,\max(0,\,q_{k,t}+u_{k,t}-\hl{\mathrm{CRB}_{k,t}})\big)
-    \end{aligned}
-  \]
-  \[
-    r_t=\sum_v U_{v,t}\;-\;\hl{c_m M_t}\;-\;\hl{c_q\sum_k q_{k,t+1}},
-    \qquad \max_\pi\;\mathbb{E}\Big[\sum_{t=0}^{T-1}\gamma^t r_t\Big]
-  \]
-  \raggedright\footnotesize
-  \colorbox{hlbg}{\phantom{x}} = new, driven by the agent's actions. $H$: instances per host, $q$: backlog, $W$: instances leaving within 1/2 slots, $F^B$: B's free compute. Served remotely: $+\beta$ delay; migrating: $U=0$ for that slot.
+  \begin{columns}[T]
+    \begin{column}{0.46\textwidth}
+      \small
+      Live corridor, server A (agent) $\to$ B:
+      \vspace{-8pt}
+      \begin{align*}
+        S_t=\big[&\{n_{j,k,t}\},\,\hl{\{H_{i,k,t}\}},\,\hl{\{q_{k,t}\}},\\
+        &\hl{W^{(1,2)}_t},\,\hl{F^B_t},\,t/T\big]
+      \end{align*}
+      \vspace{-14pt}
+      \footnotesize
+      \begin{tabularx}{\linewidth}{@{}l@{\;\;}X@{}}
+        \toprule
+        \multicolumn{2}{@{}l}{\textbf{State}} \\
+        $n_{j,k,t}$ & vehicles per RSU $j$, service $k$ (A and B) \\
+        $H_{i,k,t}$ & service-$k$ instances hosted on server $i$ \\
+        $q_{k,t}$ & compute backlog (queued tasks) on A \\
+        $W^{(1,2)}_t$ & A's instances leaving within 1 / 2 slots \\
+        $F^B_t$ & free compute (CRBs) on B \\
+        $t/T$ & time left in the episode \\ \midrule
+        \multicolumn{2}{@{}l}{\textbf{Action} $a_t=\big[\{b_{j,k,t}\},\{c_{k,t}\},\hl{\{m_{k,t}\}}\big]$} \\
+        $b_{j,k,t}$, $c_{k,t}$ & bandwidth, compute shares \\
+        $m_{k,t}$ & candidates migrated \emph{now} (share) \\ \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \small
+      \textbf{Transition}: $s_{t+1}=f(s_t,\hl{a_t},\xi_t)$
+      \begin{align*}
+        H_{A,k,t+1}&=H_{A,k,t}-\hl{M_{k,t}}-E_{A,k,t}+N_{k,t}\\
+        q_{k,t+1}&=\min\!\big(q_{\max},\max(0,\,q_{k,t}+u_{k,t}-\hl{\mathrm{CRB}_{k,t}})\big)
+      \end{align*}
+      \vspace{-6pt}
+      \textbf{Reward and objective}:
+      \begin{align*}
+        r_t&=\sum_v U_{v,t}-\hl{c_m M_t}-\hl{c_q\textstyle\sum_k q_{k,t+1}}\\
+        &\max_\pi\;\mathbb{E}\Big[\textstyle\sum_{t=0}^{T-1}\gamma^t r_t\Big]
+      \end{align*}
+      \par\vspace{-4pt}
+      {\scriptsize
+      $M$: migrations, $E$: exits, $N$: new vehicles, $u$: tasks arriving, $\mathrm{CRB}$: compute given. $U_{v,t}$: vehicle $v$'s delay utility ($+\beta$ delay if served remotely, $0$ while migrating). $c_m$, $c_q$: migration and backlog costs.\\[2pt]
+      \colorbox{hlbg}{\phantom{x}} = new, driven by the agent's actions.\par}
+    \end{column}
+  \end{columns}
 \end{frame}
 
 % ===================================================================== 5
