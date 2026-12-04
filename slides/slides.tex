@@ -1,0 +1,700 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Madrid}
+\usefonttheme{professionalfonts}
+\setbeamertemplate{navigation symbols}{}
+
+% ---------- colours ----------
+\definecolor{tamu}{HTML}{500000}
+\definecolor{hlbg}{HTML}{F6E3B4}   % highlight: what we added
+\definecolor{good}{HTML}{1F6E43}
+\definecolor{bad}{HTML}{A12A2A}
+\definecolor{muted}{HTML}{6B6B6B}
+\setbeamercolor{structure}{fg=tamu}
+\setbeamercolor{palette primary}{bg=tamu,fg=white}
+\setbeamercolor{palette secondary}{bg=tamu!85!black,fg=white}
+\setbeamercolor{palette tertiary}{bg=tamu!70!black,fg=white}
+\setbeamercolor{palette quaternary}{bg=tamu!60!black,fg=white}
+\setbeamercolor{title}{bg=tamu,fg=white}
+\setbeamercolor{frametitle}{bg=tamu,fg=white}
+\setbeamercolor{block title}{bg=tamu,fg=white}
+\setbeamercolor{block body}{bg=tamu!5}
+\setbeamercolor{block title alerted}{bg=bad,fg=white}
+\setbeamercolor{block body alerted}{bg=bad!6}
+\setbeamercolor{block title example}{bg=good,fg=white}
+\setbeamercolor{block body example}{bg=good!6}
+\setbeamercolor{alerted text}{fg=bad}
+\setbeamercolor{item}{fg=tamu}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{enumerate items}[default]
+
+% ---------- packages ----------
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,shapes.misc}
+\graphicspath{{../results/figures/neurips/}}
+
+% ---------- macros ----------
+\setlength{\fboxsep}{1.5pt}
+\newcommand{\hl}[1]{\colorbox{hlbg}{$\displaystyle #1$}}      % new / driven by the action
+\newcommand{\old}[1]{\textcolor{muted}{#1}}
+\newcommand{\up}[1]{\textcolor{good}{\textbf{#1}}}
+\newcommand{\down}[1]{\textcolor{bad}{\textbf{#1}}}
+\newcommand{\key}[1]{\textcolor{tamu}{\textbf{#1}}}
+\newcommand{\ci}[2]{{\scriptsize\,[#1,\,#2]}}
+
+\lstset{language=Python,basicstyle=\ttfamily\scriptsize,keywordstyle=\color{tamu}\bfseries,
+  commentstyle=\color{muted}\itshape,stringstyle=\color{good},showstringspaces=false,
+  columns=fullflexible,keepspaces=true,frame=single,rulecolor=\color{muted!50},
+  backgroundcolor=\color{tamu!3},xleftmargin=2pt,xrightmargin=2pt}
+
+\title[When Does Planning Pay Off?]{When Does Planning Pay Off?}
+\subtitle{Sequential Service Migration and Resource Allocation\\in Vehicular Edge Networks}
+\author[Joshi \& Somayajula]{Dheemanth Joshi \and Vikas Somayajula}
+\institute[Texas A\&M]{CSCE 642: Deep Reinforcement Learning\\Texas A\&M University}
+\date[Fall 2026]{Fall 2026}
+
+\begin{document}
+
+% =====================================================================
+\begin{frame}
+  \titlepage
+  \centering\scriptsize
+  Code: \url{https://github.com/dheerj188/csce642-service-migration}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{The question}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}
+        \item A vehicle drives away from its edge server. Its service must be
+          \begin{itemize}
+            \item served from a distance over the backhaul, at extra delay $\beta$, or
+            \item \key{migrated} to the next server: downtime and a cost \emph{now}, lower delay \emph{later}.
+          \end{itemize}
+        \item In every slot, each server also splits its bandwidth (BRBs) and compute (CRBs) among its users.
+        \item \textbf{Our capstone:} a DDPG agent took both decisions, and a simple proportional rule \alert{beat it}: 535 vs.\ 353.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{block}{This project}
+        \begin{enumerate}
+          \item Why did a planning agent lose?
+          \item Rebuild the problem so that decisions have consequences.
+          \item Then ask: \key{does an agent that plans ($\gamma=0.98$) beat the best myopic policy, and when?}
+        \end{enumerate}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Outline}
+  \begin{enumerate}
+    \setlength{\itemsep}{6pt}
+    \item The capstone was a \key{contextual bandit}, and a myopic agent wins there
+    \item Rebuilding it into a \key{sequential MDP}, step by step
+    \item Which DRL methods we chose, and why
+    \item Results: \key{how the agent plans}, and why it beats rules and a per-slot oracle
+    \item Extension to a 2D street grid: what fails, and what works
+    \item LLMs as policy writers
+  \end{enumerate}
+\end{frame}
+
+% =====================================================================
+\section{Capstone = contextual bandit}
+
+\begin{frame}{1. The capstone's next state never depended on the action}
+  \textbf{Capstone state and action} (server $i$, slot $t$):
+  \vspace{-4pt}
+  \[
+    S_t=\Big[\underbrace{\{V_{j,k,t}\},\;W_t,\;X_{i-1,t},\;Y_{i+1,t}}_{\text{\alert{all replayed from a pre-generated time series}}}\Big],
+    \qquad
+    a_t=\big[\{b_{j,k,t}\},\;\{c_{k,t}\},\;y_{i,t},\;x_{i,t}\big]
+  \]
+  \vspace{-2pt}
+  \begin{itemize}
+    \item A migration $x$ only shrinks the \emph{same slot's} compute denominator:\;
+      $C_k\big/\big(c_{k,t}/(\textstyle\sum_j V_{j,k,t}-x_{i,k,t})\big)$. Free, instant, and it leaves no trace.
+  \end{itemize}
+  \begin{block}{A contextual bandit: planning has nothing to gain}
+    \vspace{-8pt}
+    \[
+      P(s_{t+1}\mid s_t,a_t)=P(s_{t+1}\mid s_t)
+      \;\Rightarrow\;
+      Q^*(s,a)=r(s,a)+\gamma\,\underbrace{\mathbb{E}\big[V^*(s_{t+1})\mid s\big]}_{\text{no }a\text{ here}}
+    \]
+    \vspace{-14pt}
+    \[
+      \Rightarrow\;\arg\max_a Q^*(s,a)=\arg\max_a r(s,a)
+    \]
+    \vspace{-6pt}
+    \vspace{-6pt}
+  \end{block}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{1. Proof: on the capstone benchmark, the myopic agent wins}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      \centering\small
+      Capstone benchmark, 50 test episodes, 10 seeds\\[3pt]
+      \begin{tabular}{lcc}
+        \toprule
+        \textbf{Policy} & $\boldsymbol{\gamma=0.98}$ & $\boldsymbol{\gamma=0}$ \\ \midrule
+        Capstone DDPG (original) & 353.2 & 341.2 \\
+        + standardized inputs & 507.3 & \up{597.0} \\
+        + linear critic, std.\ inputs & 499.9 & \up{593.4} \\ \midrule
+        Proportional rule & \multicolumn{2}{c}{534.9} \\ \bottomrule
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{itemize}
+        \item Fixing the inputs: 353 $\to$ 507.
+        \item Wherever learning works, \key{$\gamma=0$ wins}: 597 vs.\ 507, and it beats the rule.
+        \item Exactly what the bandit argument predicts.
+        \item Also: the capstone critic's ReLU output is dead at \alert{37\%} of initializations.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{10pt}
+  \begin{alertblock}{Lesson}
+    To ask whether planning helps, \textbf{the action must reach the next state.}
+  \end{alertblock}
+\end{frame}
+
+% =====================================================================
+\section{Rebuilding a sequential MDP}
+
+\begin{frame}{2. Step 1--2: what should a decision carry into the future?}
+  \begin{columns}[T]
+    \begin{column}{0.44\textwidth}
+      \small
+      \begin{enumerate}
+        \item \key{Placement.} An instance stays on its host until migrated. Served remotely $\Rightarrow$ $+\beta$, and it still uses the old server's CRBs.
+        \item \key{Downtime.} A migrating instance earns nothing this slot and costs $c_m$; B serves it from the \emph{next} slot.
+        \item \key{Backlog.} Unserved tasks queue and are served first next slot: a bad split today hurts tomorrow.
+      \end{enumerate}
+      \vspace{2pt}
+      Capstone: \alert{none existed}. Ours: each is a state variable updated from the action.\\[2pt]
+      \old{Kept: radio, compute, utility, traffic, services.}
+    \end{column}
+    \begin{column}{0.54\textwidth}
+      \centering
+      \begin{tikzpicture}[x=0.8cm,y=0.85cm,
+        srv/.style={draw,rounded corners=2pt,fill=tamu!8,minimum width=2.5cm,minimum height=0.55cm,font=\scriptsize},
+        rsu/.style={draw,fill=gray!15,minimum width=0.4cm,minimum height=0.3cm,font=\tiny,inner sep=1pt},
+        >={Stealth[length=1.5mm]}]
+        \draw[thick] (0,0) -- (10,0);
+        \draw[dashed] (5,-0.5) -- (5,1.0);
+        \foreach \i in {1,...,10} { \node[rsu] (r\i) at (\i-0.5,0.5) {\i}; }
+        \node[srv] (A) at (2.5,2.1) {Server A (agent)};
+        \node[srv] (B) at (7.5,2.1) {Server B (rule)};
+        \foreach \i in {1,...,5} { \draw[gray] (A.south) -- (r\i.north); }
+        \foreach \i in {6,...,10} { \draw[gray] (B.south) -- (r\i.north); }
+        \draw[<->,thick,blue!60!black] (A.east) -- (B.west); \node[font=\tiny,blue!60!black] at (5,1.45) {backhaul $+\beta$};
+        \draw[->,thick,tamu] (A.north) to[bend left=20] node[above,font=\tiny]{migrate: $c_m$ + one slot down} (B.north);
+        \node[font=\tiny] at (0.3,-0.35) {0 km};
+        \node[font=\tiny] at (9.6,-0.35) {10 km};
+        \node[font=\tiny] at (5,-0.8) {zone edge};
+        \draw[->,thick] (6.6,-0.8) -- node[below,font=\tiny,align=center]{one-way, 24--40 km/h, slot = 1.5 min} (9.6,-0.8);
+      \end{tikzpicture}\\[4pt]
+      \scriptsize Live 10\,km corridor. A is the agent. B faces no migration decision (its vehicles leave the road), so a fixed rule runs it and the environment stays stationary.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{2. Step 3: the state records the consequences of past actions}
+  \old{Capstone:}\;\; \old{$S_t=\big[\{V_{j,k,t}\},\,W_t,\,X_{i-1,t},\,Y_{i+1,t}\big]$ \quad (every entry from a file)}
+  \[
+    \text{Ours: }\;
+    S_t=\Big[\{n_{j,k,t}\},\;
+      \hl{\{H_{i,k,t}\}},\;
+      \hl{\{q_{k,t}\}},\;
+      \hl{W^{(1)}_t,W^{(2)}_t},\;
+      \hl{F^B_t},\;
+      t/T\Big]\qquad(43)
+  \]
+  \centering\small
+  \begin{tabularx}{0.95\textwidth}{lXl}
+    \toprule
+    \textbf{Entry} & \textbf{Meaning} & \textbf{Changed by} \\ \midrule
+    $n_{j,k,t}$ & vehicles per RSU and service, A \emph{and} B (30) & traffic \\
+    $H_{i,k,t}$ & instances hosted on A and on B (6) & \key{past migrations} \\
+    $q_{k,t}$ & compute backlog on A (3) & \key{past CRB splits} \\
+    $W^{(1)}_t,W^{(2)}_t$ & A's instances leaving within 1 or 2 slots (2) & traffic + \key{past migrations} \\
+    $F^B_t$ & free CRBs on B (1) & B's load + \key{past migrations} \\
+    $t/T$ & time left in the episode (1) & clock (finite horizon) \\ \bottomrule
+  \end{tabularx}\\[4pt]
+  \raggedright\scriptsize\colorbox{hlbg}{\phantom{x}} = driven by the agent's own actions. $X_{i-1}$ and $y_i$ dropped (no upstream server). No L2 normalization: it erased the total load.
+\end{frame}
+
+% =====================================================================
+\begin{frame}{2. Steps 4--5: migration becomes timing; the process gets a transition}
+  \textbf{Action} (21):\quad
+  $a_t=\big[\{b_{j,k,t}\}_{15},\;\{c_{k,t}\}_{3},\;\hl{\{m_{k,t}\}_3}\big]$,\quad splits by softmax,\; $m_{k,t}\in[0,1]$
+  \begin{itemize}\small
+    \item $m_{k,t}$ = fraction of service-$k$ \emph{candidates} migrated, most overdue first. Candidates: $<2$ slots from the edge or already across.
+    \item A candidate can go up to two slots early, late, or not at all: $m_{k,t}$ decides \key{when}.
+  \end{itemize}
+  \vspace{2pt}
+  \textbf{Transition:}\quad $s_{t+1}=f(s_t,\hl{a_t},\xi_t)$ \quad\old{(capstone: $s_{t+1}$ = next row of the file)}
+  \begin{align*}
+    H_{A,k,t+1}&=H_{A,k,t}-\hl{M_{k,t}}-E_{A,k,t}+N_{k,t},
+    \qquad H_{B,k,t+1}=H_{B,k,t}+\hl{M_{k,t}}-E_{B,k,t}\\[2pt]
+    q_{k,t+1}&=\min\!\Big(q_{\max},\;\max\big(0,\;q_{k,t}+u_{k,t}-\hl{\mathrm{CRB}_{k,t}}\big)\Big)
+  \end{align*}
+  \scriptsize One task per user per slot; one CRB serves one task; the queue is served first. $M$: migrations, $E$: exits, $N$: new vehicles, $u$: users not migrating.
+\end{frame}
+
+% =====================================================================
+\begin{frame}{2. Step 6: the reward prices a migration now and pays it back later}
+  \[
+    r_t(s_t,a_t)=\sum_v U_{v,t}\;-\;\hl{c_m\,M_t}\;-\;\hl{c_q\sum_k q_{k,t+1}},
+    \qquad
+    U_{v,t}=\begin{cases}1 & D_{v,t}<\tau\\[1pt] \frac{\tau_{\max}-D_{v,t}}{\tau_{\max}-\tau} & \tau\le D_{v,t}\le\tau_{\max}\\[2pt] 0 & D_{v,t}>\tau_{\max}\end{cases}
+  \]
+  \begin{itemize}
+    \item $D_{v,t}$ = transmission + compute delay (capstone models), \hl{+\,\beta} if served remotely.
+    \item A migrating instance earns \hl{U=0} in its slot (downtime).
+    \item With $c_m=c_q=0$, no migrations and nobody on B, this is \key{exactly the capstone reward} (unit-tested). We extend it, not replace it.
+  \end{itemize}
+  \begin{block}{Goal}
+    \vspace{-8pt}
+    \[
+      \max_\pi\;\mathbb{E}\Big[\sum_{t=0}^{T-1}\gamma^t r_t\Big],\quad T=40,\;\gamma=0.98,
+      \quad\text{s.t. }\textstyle\sum_k b_{j,k,t}=1,\;\sum_k c_{k,t}=1,\;0\le m_{k,t}\le 1
+    \]
+    \vspace{-14pt}
+  \end{block}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{2. Why the agent must plan}
+  \small
+  A vehicle on A will cross into B's zone next slot:\\[4pt]
+  \centering
+  \begin{tabularx}{\textwidth}{lXX}
+    \toprule
+    \textbf{Decision} & \textbf{This slot} \old{(all a myopic agent sees)} & \textbf{Following slots} \\ \midrule
+    Migrate now & \down{pays $c_m$, no utility (downtime)} & \up{served locally by B; A's CRBs freed, queue stays short} \\
+    Wait & \up{no cost} & \down{$+\beta$ every slot after crossing; A's tasks queue; migration still to come} \\ \bottomrule
+  \end{tabularx}
+  \vspace{6pt}
+  \raggedright
+  \begin{itemize}
+    \item The \key{myopic oracle} (exact per-slot optimizer) migrates only \alert{0.88}/slot vs.\ 4.86 for the rules; myopic TD3 ($\gamma=0$) \alert{never} migrates.
+    \item Migration is not useless: when free ($c_m=0$) the same oracle migrates \textbf{4.3}/slot. It stops because the price is paid now and the benefit is not.
+    \item Feasibility check before training: at $c_m=0.5$, adding a simple migration rule to the per-slot optimizer earns \key{72\%} more than the best myopic policy (4\% at $c_m=0$).
+  \end{itemize}
+  \begin{exampleblock}{}
+    \centering A planning agent compares the \textbf{whole rows}, and can choose \textbf{when} each instance moves.
+  \end{exampleblock}
+\end{frame}
+
+% =====================================================================
+\section{DRL methods}
+
+\begin{frame}{3. Agents and baselines}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \textbf{Agents} (our PyTorch code)
+      \begin{itemize}\footnotesize
+        \item Continuous action (splits + fractions) $\Rightarrow$ \key{actor-critic}, softmax per split, sigmoid per fraction.
+        \item DDPG, \key{TD3}, SAC, PPO (Dirichlet / Beta), and the capstone's per-user DQN.
+        \item \key{Every agent at $\gamma=0.98$ and $\gamma=0$}: the pair isolates the value of planning.
+        \item 10 seeds, 7 settings, final policies, paired CIs.
+      \end{itemize}
+      \textbf{Baselines}
+      \begin{itemize}\footnotesize
+        \item Rules, split:migration. Splits uniform, proportional, \emph{triage}; \emph{edge} = slot before crossing, \emph{late} = slot after.
+        \item \key{Per-slot oracle}: CMA-ES on the true simulator, slot by slot. Best \emph{myopic} policy, \alert{not} an upper bound.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{block}{Why TD3?}
+        \small
+        \begin{itemize}
+          \item TD3 = DDPG + \textbf{clipped double-Q} + \textbf{delayed actor} + \textbf{target smoothing}: it counters the overestimation of a noisy critic (the capstone critic was fragile).
+          \item Not picked as ``state of the art''. Picked because it was the \key{most reliable} here: hybrid seeds 1182.8--1192.1.
+          \item PPO comes close (1177.7). SAC varies widely and some seeds stop migrating.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{3. Control structure matters more than the algorithm}
+  \begin{columns}[c]
+    \begin{column}{0.44\textwidth}
+      \small
+      \begin{itemize}
+        \item \key{Full control}: agent outputs all 21 values.
+        \item \key{Hybrid}: agent outputs only the 3 migration fractions; the triage rule splits the resources.
+        \item \key{Hybrid + optimized split}: the oracle splits, given the agent's migrations.
+      \end{itemize}
+      \vspace{4pt}
+      Every full-control agent stays $\ge$160 below the best rule. Learning 18 simplex values that a short myopic search already solves wastes the agent.\\[4pt]
+      \key{Let RL do what needs planning: the timing.}
+    \end{column}
+    \begin{column}{0.54\textwidth}
+      \centering\small
+      Main setting ($c_m=0.5$), 20 test episodes, 10 seeds\\[2pt]
+      \begin{tabular}{lcc}
+        \toprule
+        \textbf{Agent} & $\boldsymbol{\gamma=0.98}$ & $\boldsymbol{\gamma=0}$ \\ \midrule
+        \multicolumn{3}{l}{\emph{Full control}} \\
+        DDPG (fixed) & 971.7 & 597.1 \\
+        TD3 & 992.8 & 593.2 \\
+        SAC & 455.1 & 562.7 \\
+        PPO & 962.3 & 992.1 \\ \midrule
+        \multicolumn{3}{l}{\emph{Hybrid control}} \\
+        \textbf{TD3} & \up{1187.9} & \down{599.6} \\
+        PPO & 1177.7 & 1000.1 \\
+        SAC & 836.8 & 734.6 \\ \midrule
+        Best rule (triage:late) & \multicolumn{2}{c}{1152.6} \\
+        Oracle:late & \multicolumn{2}{c}{1170.4} \\ \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\section{Results}
+
+\begin{frame}{4. Once the loop is closed, the $\gamma$ result reverses}
+  \centering
+  \includegraphics[width=0.74\textwidth]{gamma_reversal.pdf}\\[2pt]
+  \small
+  Open loop: the myopic agent wins. Closed loop: the myopic agent \alert{never learns to migrate} and scores half as much.\\
+  Under $\gamma=0$ a migration is pure cost; its benefit lives only in the discounted future.
+\end{frame}
+
+% =====================================================================
+\begin{frame}{4. The planning agent beats the rules \emph{and} the per-slot oracle}
+  \centering\small
+  Main setting, \textbf{100 test episodes} (80 never used for any decision), paired 95\% CIs\\[3pt]
+  \begin{tabular}{lccc}
+    \toprule
+    \textbf{Policy} & \textbf{Return} & \textbf{vs.\ best rule} & \textbf{vs.\ oracle:late} \\ \midrule
+    triage:late (best rule) & 1151.3 & -- & $-18.7$ \\
+    oracle:late (per-slot oracle) & 1170.0 & $+18.7$ & -- \\
+    Hybrid TD3, $\gamma=0$ & 596.7 & \down{$-554.6$} & \down{$-573.3$} \\
+    Hybrid PPO, $\gamma=0.98$ & 1172.5 & $+21.2$\ci{17.4}{25.1} & $+2.5$\ci{-2.1}{7.3} \\
+    \textbf{Hybrid TD3, $\boldsymbol{\gamma=0.98}$} & \textbf{1182.4} & \up{$+31.1$}\ci{27.4}{35.0} & \up{$+12.4$}\ci{7.8}{17.2} \\
+    Hybrid TD3 + optimized split & 1190.1 & $+38.9$\ci{34.7}{43.2} & $+20.1$\ci{16.0}{24.4} \\ \bottomrule
+  \end{tabular}
+  \vspace{6pt}
+  \raggedright
+  \begin{itemize}
+    \item Beating an ``oracle'' is possible because it optimizes each slot alone: it cannot value a benefit that arrives later.
+    \item With \emph{the oracle's own split} and only the agent's migrations: still $+20.1$. The gain is \key{timing}, not a better split.
+    \item For the vehicles: \key{18.8\%} miss their delay limit vs.\ 21.2\% (best rule) and 21.5\% (oracle:late).
+  \end{itemize}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{4. How it plans: same number of migrations, better timing}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{behaviour.pdf}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \centering\small
+      \begin{tabular}{lcc}
+        \toprule
+        per slot & \textbf{TD3} & \textbf{late rule} \\ \midrule
+        Migrations & 4.90 & 4.86 \\
+        Queued tasks & \up{0.7} & \down{9.8} \\
+        Served remotely & 2.6 & 0 \\
+        Reward & \up{42.83} & 41.54 \\ \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+  \vspace{6pt}
+  \begin{itemize}\small
+    \item The late rule moves every instance in the same slot, so their last slot oversubscribes A's compute $\Rightarrow$ a queue of $\sim$10.
+    \item TD3 \key{spreads} migrations over $\sim$3 slots around the edge: the queue stays near zero. It pays some backhaul (2.6 remote users), and the utility gain outweighs it.
+    \item It migrates earlier when A is loaded (61\% before crossing vs.\ 51\%). No single threshold rule can express this.
+  \end{itemize}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{4. Robust across settings, except heavy load}
+  \centering
+  \includegraphics[height=0.56\textheight]{sweeps.pdf}\\[-4pt]
+  \raggedright\small
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}
+        \item Beats the best rule in \key{7 of 7} settings, the oracle in \key{5 of 7}.
+        \item Margin over the rule barely moves with $c_m$: $+35, +35, +34$.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}
+        \item Transfers to every setting without retraining ($-8.0$ to $+3.9$).
+        \item \alert{Heavy load}: the split is weak. Optimized split: $-89\to-14$ vs.\ oracle.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\section{2D grid}
+
+\begin{frame}{5. A 2D street grid: \emph{when} and now also \emph{where}}
+  \begin{columns}[c]
+    \begin{column}{0.4\textwidth}
+      \centering
+      \includegraphics[height=0.8\textheight]{grid_snapshot.pdf}
+    \end{column}
+    \begin{column}{0.58\textwidth}
+      \small
+      \begin{itemize}
+        \item Five 5\,km zones; A (agent) in the center, N/E/S/W follow rules.
+        \item Strict movement: one-way streets, turns only at intersections, no U-turns, fixed destinations by shortest route, 3 vehicles per block, maximum trip time.
+        \item \key{Action}: one migration fraction per (direction, service) $=$ 12.
+        \item Exit predicted from the vehicle's \emph{heading}: an early migration can go to the \alert{wrong} neighbor.
+        \item Calibrated to the corridor's load (31 vehicles under A).
+      \end{itemize}
+      \begin{block}{The planning gap is still there}
+        \small Myopic oracle \down{862} vs.\ oracle:edge \up{1275}. But the best rule flips: \emph{edge} 1267 beats \emph{late} 1182.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{5. What fails in 2D, and what makes it work}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{alertblock}{Does not work}
+        \small
+        \begin{itemize}
+          \item Plain hybrid TD3: 1208, \down{$-59.0$}\ci{-68.0}{-50.4} vs.\ the rule.
+          \item TD3 started from the rule's behavior drifts below it.
+          \item Extra inputs (per-group candidate counts): no help. A \emph{learning} problem, not a missing input.
+          \item LLM-written reward shaping alone: 1219.
+          \item TD3 anchored to the rule: $-5.6$.
+        \end{itemize}
+      \end{alertblock}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{exampleblock}{What accommodates 2D}
+        \small
+        \begin{itemize}
+          \item Same structure as the corridor, \key{grouped by direction}: one fraction per (direction, service), candidates by heading.
+          \item A \key{strong reference policy} to start from.
+          \item \key{TD3+BC} ($\alpha=2.5$): keeps TD3 near the reference while it learns.
+          \item TD3 anchored to the \textbf{LLM-written} policy: 1279.7, \up{$+12.6$}\ci{6.6}{19.1}; all 10 seeds in 1277.6--1283.0.
+        \end{itemize}
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+  \vspace{6pt}
+  \centering\small
+  Where does a strong reference come from on the grid? $\Rightarrow$ \key{let an LLM write it.}
+\end{frame}
+
+% =====================================================================
+\section{LLM policy writing}
+
+\begin{frame}{6. An LLM as the policy-improvement step}
+  \begin{columns}[c]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.55cm and 0.4cm,
+        box/.style={draw,rounded corners=3pt,align=center,font=\scriptsize,minimum width=4.3cm,inner sep=4pt},
+        >={Stealth[length=2mm]}]
+        \node[box,fill=tamu!10] (llm) {\textbf{Improvement:} LLM (Claude Opus 5.5)\\writes 4 short Python policies\\obs $\to$ migration threshold per group};
+        \node[box,fill=gray!10,below=of llm] (chk) {Static check of the code,\\run in separate worker processes};
+        \node[box,fill=good!10,below=of chk] (eval) {\textbf{Evaluation (exact):} discounted return\\on 12 training episodes, true simulator};
+        \draw[->,thick] (llm) -- (chk);
+        \draw[->,thick] (chk) -- (eval);
+        \draw[->,thick,tamu] (eval.east) -- ++(0.45,0) |- node[pos=0.25,right,font=\scriptsize,align=left]{scores +\\best code\\so far} (llm.east);
+        \node[font=\scriptsize,below=0.2cm of eval] {8 rounds; test episodes used once, at the end};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \small
+      Policy iteration with the improvement step done by an LLM (FunSearch-style); the evaluation stays exact.
+      \begin{itemize}
+        \item Grid: \up{$+19.1$}\ci{14.2}{24.2} over the rule, better on all 20 test episodes.
+        \item Corridor: 1188.9, level with hybrid TD3 (1187.9).
+        \item Under \$1 of API per search.
+      \end{itemize}
+      \begin{alertblock}{Planning matters here too}
+        Scored on one-slot rewards (the analogue of $\gamma=0$), the same search fails: \down{$-212.0$}.
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}[fragile]{6. What the LLM wrote: a policy you can read}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{6.8}{8}\selectfont]
+def policy(s):
+    if s['t'] >= 0.945:          # end of episode
+        return [-1.0 for _ in s['groups']]
+    n_a = sum(sum(r) for r in s['vehicles_A_rsu'])
+    n_inst = sum(s['instances_on']['A'])
+    load = max(-1.0, min(1.0,
+               (0.5*n_a + 0.5*n_inst - 33.0) / 10.0))
+    b = min(sum(s['backlog']), 5)
+    shift = 0.25*load + 0.05*b   # A busy: earlier
+    out = []
+    for g in s['groups']:
+        d = g['direction']
+        free = s['free_crb'][d]
+        users = max(sum(s['instances_on'][d]),
+                    sum(s['vehicles_zone'][d]))
+        f_raw = max(0.0, min(1.0, free / 40.0))
+        f_inst = max(0.0, min(1.0,
+                     free / (1.0 + users) / 8.0))
+        frac = 0.5*(f_raw + f_inst)  # headroom
+        out.append(max(0.2, min(1.4, 0.4 + 0.8*frac + shift)))
+    return out
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \footnotesize
+      Best grid policy after 8 rounds. Per group it returns a threshold $\theta$: migrate candidates less than $\theta$ slots from the edge. (Logic as written; line breaks and comments ours.)
+      \begin{itemize}
+        \item \key{End of horizon}: only overdue instances move once the benefit cannot arrive.
+        \item \key{Load on A}: migrate earlier when A is busy (TD3 learned the same in the corridor).
+        \item \key{Neighbor headroom}: migrate sooner toward a neighbor with free CRBs.
+        \item 20 lines: readable, checkable, cheap to run.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{6. LLM + RL on the grid}
+  \begin{columns}[c]
+    \begin{column}{0.6\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{grid_llm.pdf}\\
+      \scriptsize Blue: TD3 variants (10 seeds, 95\% CI). Gray: fixed policies. Axis starts at 1190.
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \small
+      \begin{itemize}
+        \item Plain TD3 is at the bottom; shaping alone barely helps.
+        \item Anchored to the LLM's policy, TD3 jumps above the rule and the oracle, with tight seeds.
+        \item The LLM policy alone is still best: anchored TD3 loses 5.5 to it. Here the anchor mainly \key{protects TD3 from drifting}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{6. How frontier models are changing the way we build policies}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \begin{itemize}\small
+        \setlength{\itemsep}{4pt}
+        \item \key{Generate, then verify.} The model proposes; an exact simulator judges (FunSearch for programs, Eureka for rewards, ours for policies).
+        \item \key{Policies as code.} Readable, auditable, and they carry structure (horizon, load, headroom) that a network has to discover from gradients.
+        \item \key{Priors for RL.} RL refines a strong starting policy instead of learning from scratch.
+        \item \key{It also wrote this project's code.} Claude Code wrote our code to our specifications; 92 unit tests and parity with the capstone's Julia code are how we checked it.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{alertblock}{What has not changed}
+        \small
+        \begin{itemize}
+          \item \textbf{Planning is still the point}: with a myopic objective the LLM search fails ($-212$).
+          \item It needs a simulator to score against, and an external model.
+          \item One study, one simulator; on the grid, RL has not yet added anything on top of the LLM's policy.
+        \end{itemize}
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\section{Conclusion}
+
+\begin{frame}{Takeaways}
+  \begin{enumerate}
+    \setlength{\itemsep}{6pt}
+    \item The capstone benchmark was a \key{contextual bandit}: no action reached the next state, so the myopic agent won (597 vs.\ 507).
+    \item We rebuilt it into a \key{sequential MDP}: placement, downtime and backlog carry over, so a migration costs now and pays back later.
+    \item There, \key{planning is crucial}: the myopic agent never migrates (600); hybrid TD3 at $\gamma=0.98$ beats the best rule by \textbf{+31.1} and a per-slot oracle by \textbf{+12.4} on 100 test episodes.
+    \item It wins on \key{timing}: it spreads migrations around the zone edge, keeps the queue near zero, and fewer vehicles miss their deadline (18.8\% vs.\ 21.2\%).
+    \item On the 2D grid, plain TD3 fails; an \key{LLM-written policy} (+19.1) and TD3 anchored to it (+12.6) beat the rule.
+  \end{enumerate}
+  \vspace{6pt}
+  \small\old{Limits: the oracle is not an upper bound; RL needs the rule for the split; the oracle still wins under heavy load.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}
+  \centering
+  {\Large\color{tamu}\textbf{Thank you}}\\[14pt]
+  \small
+  Code, results and report:\\
+  \url{https://github.com/dheerj188/csce642-service-migration}\\[10pt]
+  \scriptsize Capstone: G.\ Bolar, D.\ Joshi, S.\ P.\ Chennamsetti, V.\ K.\ Tumuluru, ``DRL based service migration and resource allocation in vehicular edge networks,'' AIIoT 2024.
+\end{frame}
+
+% =====================================================================
+\appendix
+\begin{frame}{Backup: service-level metrics}
+  \centering\footnotesize
+  20 test episodes (RL rows: mean of 10 seeds)\\[3pt]
+  \begin{tabular}{lcccccc}
+    \toprule
+    & & & \multicolumn{3}{c}{\textbf{Mean delay (ms)}} & \\ \cmidrule(lr){4-6}
+    \textbf{Policy} & \textbf{Return} & \textbf{Violations} & \textbf{Svc 1} & \textbf{Svc 2} & \textbf{Svc 3} & \textbf{Migr./slot} \\ \midrule
+    \multicolumn{7}{l}{\emph{Main setting ($c_m=0.5$, load 5)}} \\
+    Triage:late (best rule) & 1152.6 & 21.2\% & 342 & 349 & 393 & 4.86 \\
+    Myopic oracle & 681.1 & 53.8\% & 350 & 421 & 479 & 0.88 \\
+    Oracle:late & 1170.4 & 21.5\% & 336 & 346 & 393 & 4.86 \\
+    Full-control TD3 & 992.8 & 31.3\% & 328 & 346 & 558 & 4.90 \\
+    Hybrid TD3, $\gamma=0$ & 599.6 & 57.3\% & 369 & 436 & 491 & 0.00 \\
+    Hybrid TD3 & \textbf{1187.9} & \textbf{18.8\%} & 343 & 348 & \textbf{386} & 4.90 \\ \midrule
+    \multicolumn{7}{l}{\emph{Heavy load (load 6.5)}} \\
+    Triage:late & 972.2 & 42.6\% & 375 & 390 & 474 & 6.43 \\
+    Oracle:late & \textbf{1098.1} & \textbf{41.3\%} & 351 & 363 & 477 & 6.43 \\
+    Hybrid TD3 & 1009.0 & 41.8\% & 376 & 391 & \textbf{468} & 6.53 \\ \bottomrule
+  \end{tabular}\\[4pt]
+  \raggedright\scriptsize About 8 points of each migrating policy's violation rate is migration downtime.
+\end{frame}
+
+\begin{frame}{Backup: what else did not work, and limitations}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Failed attempts} (10 seeds each)
+      \begin{itemize}\small
+        \item Full control: $-160$ vs.\ the rule.
+        \item Residual control on the split: 1073.3 ($-79$); wins only under heavy load.
+        \item Residual fine-tuning from the hybrid policy: starts at 1188, collapses to $\sim$730, ends at 977.
+        \item TD3+BC on that: 1055 ($\alpha=2.5$), 1100 ($\alpha=0.25$).
+        \item Lesson: the critic's gradient on the 18 split values is unreliable.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Limitations}
+      \begin{itemize}\small
+        \item The oracle is not an upper bound; a rollout / MPC planner would be stronger.
+        \item The hybrid agent relies on a rule for 18 of 21 actions.
+        \item Main setting and hybrid structure were chosen on the 20 test episodes (the 80 fresh ones agree within 7 points).
+        \item Default hyperparameters, untuned (SAC may be a tuning problem).
+        \item One simulator; single agent; B's rule and load are our design choices.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\end{document}
