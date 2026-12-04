@@ -1,8 +1,0 @@
-numpy
-scipy
-torch
-matplotlib
-pytest
-gymnasium
-cma
-anthropic

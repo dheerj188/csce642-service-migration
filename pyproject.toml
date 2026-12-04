@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mec"
+version = "1.0.0"
+description = "CSCE 642 project: sequential service migration and resource allocation in vehicular edge networks"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "torch", "matplotlib", "gymnasium", "cma", "anthropic"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools]
+packages = ["mec"]

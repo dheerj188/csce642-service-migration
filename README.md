@@ -23,46 +23,56 @@ edge network, and a simple proportional rule beat it. This project shows why and
 
 ## Layout
 
+```
+mec/        the Python package: environments, agents, baselines, oracle
+scripts/    training, evaluation and figure scripts (run from the repository root)
+tests/      92 unit tests
+results/    saved per-episode results behind every table and figure
+data/       the capstone's open-loop time series
+docs/       detailed documentation
+report/     the report (LaTeX and PDF)
+```
+
 | Path | Contents |
 |---|---|
-| `python/mec/` | Environments (`closed_loop.py` corridor, `grid.py` 2D grid, `env.py` capstone open loop), agents (`td3.py`, `ddpg.py`, `sac.py`, `ppo.py`, `dqn.py`), baselines and per-slot oracle (`baselines.py`), hybrid control (`hybrid.py`) |
-| `python/tests/` | 92 unit tests (`pytest`) |
-| `python/results/` | Saved per-episode results behind every table and figure; `results/figures/neurips/` holds the report's figures |
-| `python/README.md` | Detailed documentation of the environments, the design choices and the calibration |
+| `mec/` | Environments (`closed_loop.py` corridor, `grid.py` 2D grid, `env.py` capstone open loop), agents (`td3.py`, `ddpg.py`, `sac.py`, `ppo.py`, `dqn.py`), rule baselines and the per-slot oracle (`baselines.py`), hybrid control (`hybrid.py`), LLM-written policies (`llm_policy.py`) |
+| `scripts/` | One script per experiment (table below) and `train_td3.py`, the trainer for TD3, DDPG, SAC and PPO |
+| `tests/` | 92 unit tests (`pytest`), including parity with the capstone's Julia code |
+| `results/` | Saved results; `results/figures/neurips/` holds the report's figures |
+| `data/time_series_data/` | The capstone's open-loop time series, used only by the diagnosis (Section 3 of the report) |
+| `docs/details.md` | Detailed documentation of the environments, the design choices and the calibration |
 | `report/` | The report (`main.tex`, NeurIPS style) and its PDF; `main_ieee.tex` is an older IEEE-format version |
-| `Code/time_series_data/` | The capstone's open-loop time series, used only by the diagnosis (Section 3) |
 
 ## Setup
 
 ```sh
-cd python
-python -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m pytest          # 92 tests, about 1 minute
+python -m venv .venv && .venv/bin/pip install -r requirements.txt   # also installs the mec package
+.venv/bin/python -m pytest                                          # 92 tests, about 1-2 minutes
 ```
 
 Everything runs on a laptop CPU. No GPU is needed.
 
 ## Reproducing the results
 
-All commands run from `python/`. Trained models (`runs/`) are not in the repository. The training scripts
+All commands run from the repository root. Trained models (`runs/`) are not in the repository. The training scripts
 recreate them, and the evaluation scripts write the JSON files in `results/` that the tables and figures use.
 
 | Report | Command |
 |---|---|
-| Table 1, the open-loop diagnosis | `.venv/bin/python diagnose_open_loop.py` |
-| Rule and oracle baselines (Tables 5, 6) | `.venv/bin/python eval_baselines.py --sweep c_mig 0.2 0.5 1` |
-| All RL runs: 10 seeds, 7 settings (about 450 runs) | `.venv/bin/python run_proposal_experiments.py` |
-| RL against the rules, every setting (Table 5, Figure 5) | `.venv/bin/python proposal_tables.py` |
-| Headline, 100 test episodes (Table 6) | `.venv/bin/python eval_100.py` |
-| Migration timing (Table 7, Figure 4) | `.venv/bin/python analyse_behaviour.py` |
-| Service-level metrics (Table 8) | `.venv/bin/python eval_metrics.py` |
-| Generalization across settings | `.venv/bin/python generalise.py` |
-| RL migrations with the oracle's split (Table 9) | `.venv/bin/python rl_plus_oracle.py` |
-| 2D grid extension (Figure 7) | `.venv/bin/python grid_tables.py`, `.venv/bin/python llm_search.py` (needs Anthropic API credentials) |
-| All figures | `.venv/bin/python make_figures.py --style neurips` |
+| Table 1, the open-loop diagnosis | `.venv/bin/python scripts/diagnose_open_loop.py` |
+| Rule and oracle baselines (Tables 5, 6) | `.venv/bin/python scripts/eval_baselines.py --sweep c_mig 0.2 0.5 1` |
+| All RL runs: 10 seeds, 7 settings (about 450 runs) | `.venv/bin/python scripts/run_proposal_experiments.py` |
+| RL against the rules, every setting (Table 5, Figure 5) | `.venv/bin/python scripts/proposal_tables.py` |
+| Headline, 100 test episodes (Table 6) | `.venv/bin/python scripts/eval_100.py` |
+| Migration timing (Table 7, Figure 4) | `.venv/bin/python scripts/analyse_behaviour.py` |
+| Service-level metrics (Table 8) | `.venv/bin/python scripts/eval_metrics.py` |
+| Generalization across settings | `.venv/bin/python scripts/generalise.py` |
+| RL migrations with the oracle's split (Table 9) | `.venv/bin/python scripts/rl_plus_oracle.py` |
+| 2D grid extension (Figure 7) | `.venv/bin/python scripts/grid_tables.py`, `.venv/bin/python scripts/llm_search.py` (needs Anthropic API credentials) |
+| All figures | `.venv/bin/python scripts/make_figures.py --style neurips` |
 
 A single TD3 run takes about 6 minutes:
-`.venv/bin/python train_td3.py --help`.
+`.venv/bin/python scripts/train_td3.py --help`.
 
 ## Credits
 
@@ -70,7 +80,7 @@ A single TD3 run takes about 6 minutes:
   Julia DDPG and DQN come from our capstone: G. Bolar, D. Joshi, S. P. Chennamsetti and V. K. Tumuluru, "DRL
   based service migration and resource allocation in vehicular edge networks," AIIoT 2024.
   Its code is at [dheerj188/Mobile_Edge_Computing](https://github.com/dheerj188/Mobile_Edge_Computing).
-  The Python code here includes a port of it, which is tested against the Julia original.
+  The code here includes a Python port of it (`mec/env.py`, `mec/ddpg.py`, `mec/dqn.py`), which is tested against the Julia original.
 - **Libraries.** PyTorch, NumPy, SciPy, Gymnasium, pycma, Matplotlib, pytest, and the Anthropic Python SDK
   for the LLM extension. No RL library code is used.
 - **AI use.** We used Claude (Anthropic), through Claude Code, to write most of the new code, run the
