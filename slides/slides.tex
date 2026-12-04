@@ -13,7 +13,7 @@
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
 \usepackage{tikz}
-\usetikzlibrary{positioning,arrows.meta}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
 \graphicspath{{../results/figures/neurips/}}
 
 \setlength{\fboxsep}{1.5pt}
@@ -39,6 +39,58 @@
 \end{frame}
 
 % ===================================================================== 2
+\begin{frame}{The problem: service migration at the network edge}
+  \centering
+  \begin{tikzpicture}[x=1cm,y=0.72cm,>={Stealth[length=2mm]},
+    srv/.style={draw,thick,rounded corners=3pt,fill=white,minimum width=2.6cm,minimum height=0.95cm,align=center,font=\footnotesize},
+    rsu/.style={draw,fill=gray!25,isosceles triangle,isosceles triangle apex angle=50,shape border rotate=90,minimum height=0.42cm,inner sep=0pt},
+    note/.style={font=\scriptsize,align=center}]
+    \fill[accent!7] (0,0) rectangle (6.9,4.3);
+    \fill[good!8] (6.9,0) rectangle (13.8,4.3);
+    \draw[dashed,thick,muted] (6.9,0) -- (6.9,4.3);
+    \node[font=\footnotesize\bfseries,text=accent,anchor=north west] at (0.1,4.25) {Zone A};
+    \node[font=\footnotesize\bfseries,text=good,anchor=north east] at (13.7,4.25) {Zone B};
+    \fill[gray!45] (0,0.35) rectangle (13.8,0.95);
+    \draw[white,thick,dash pattern=on 6pt off 5pt] (0,0.65) -- (13.8,0.65);
+    \node[note,text=muted,fill=white,inner sep=1.5pt,rounded corners=1pt] at (6.9,1.95) {zone edge};
+    \node[srv] (A) at (3.0,3.2) {\textbf{Edge server A}\\[-1pt]{\scriptsize compute (CRBs)}};
+    \node[srv] (B) at (10.8,3.2) {\textbf{Edge server B}\\[-1pt]{\scriptsize compute (CRBs)}};
+    \foreach \x/\z/\n in {1.0/A/1,2.4/A/2,3.8/A/3,5.2/A/4,8.6/B/5,10.0/B/6,11.4/B/7,12.8/B/8} {
+      \node[rsu] (r\n) at (\x,1.45) {};
+      \draw[muted] (r\n.apex) -- (\z.south);
+    }
+    \node[note,anchor=north east] at (13.7,0.3) {\tikz\node[draw,fill=gray!25,isosceles triangle,isosceles triangle apex angle=50,shape border rotate=90,minimum height=0.3cm,inner sep=0pt]{};\; RSUs: radio bandwidth (BRBs)};
+    \node[draw,fill=hlbg,font=\tiny,inner sep=2pt,anchor=south west] (svc) at ([xshift=0.15cm,yshift=0.08cm]A.east) {vehicle's service};
+    \node[draw,thick,fill=bad!70,rounded corners=2pt,minimum width=0.75cm,minimum height=0.32cm] (car) at (5.9,0.65) {};
+    \draw[->,very thick] (6.35,0.65) -- (7.5,0.65);
+    \node[note,anchor=north] at (5.9,0.32) {vehicle (24--40 km/h)};
+    \draw[dashed,bad!80,thick] (car.north) -- (r4.south);
+    \draw[<->,thick,blue!60!black] (A.east) -- (B.west)
+      node[midway,below,note,text=blue!60!black] {backhaul: $+\beta$ delay if served remotely};
+    \draw[->,very thick,accent] (svc.north) to[bend left=10]
+      node[midway,above,note,text=accent] {\textbf{migrate}: cost $c_m$ + one slot of downtime} (B.north);
+  \end{tikzpicture}\\[2pt]
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \small
+      \textbf{Every slot (1.5\,min), server A decides:}
+      \begin{enumerate}\footnotesize
+        \item how to split bandwidth and compute among its services;
+        \item which departing vehicles' services to \key{migrate now}.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \small
+      \textbf{The trade-off:}
+      \begin{itemize}\footnotesize
+        \item Migrate now: \down{pay now}, \up{low delay later}.
+        \item Wait: \up{free now}, \down{$+\beta$ delay and a growing queue later}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===================================================================== 3
 \begin{frame}{The capstone was a contextual bandit}
   \begin{columns}[T]
     \begin{column}{0.52\textwidth}
@@ -75,7 +127,7 @@
   \end{alertblock}
 \end{frame}
 
-% ===================================================================== 3
+% ===================================================================== 4
 \begin{frame}{Rebuilding it into a sequential MDP}
   \small
   Live 10\,km corridor: server A (agent) $\to$ server B. Three consequences now carry over between slots: \key{placement}, \key{migration downtime}, \key{compute backlog}.
@@ -100,30 +152,6 @@
   \colorbox{hlbg}{\phantom{x}} = new, driven by the agent's actions. $H$: instances per host, $q$: backlog, $W$: instances leaving within 1/2 slots, $F^B$: B's free compute. Served remotely: $+\beta$ delay; migrating: $U=0$ for that slot.
 \end{frame}
 
-% ===================================================================== 4
-\begin{frame}{Why the agent must plan}
-  \small
-  A vehicle will cross into B's zone next slot:\\[4pt]
-  \centering
-  \begin{tabular}{lll}
-    \toprule
-    & \textbf{This slot} \old{(all a myopic agent sees)} & \textbf{Following slots} \\ \midrule
-    Migrate & \down{pays $c_m$, downtime} & \up{served locally, A's compute freed} \\
-    Wait & \up{free} & \down{$+\beta$ delay, A's queue grows} \\ \bottomrule
-  \end{tabular}
-  \vspace{10pt}
-  \raggedright
-  \begin{itemize}
-    \item The exact per-slot optimizer migrates only \alert{0.88}/slot (rules: 4.86) and scores 681 vs.\ 1153 for the best rule.
-    \item The price is paid now and the benefit arrives later, so only a \key{planning} agent ($\gamma>0$) sees it.
-  \end{itemize}
-  \begin{block}{Baselines}
-    \footnotesize
-    \textbf{Rules} = resource split + migration timing (\emph{edge}: last slot before crossing; \emph{late}: first slot after). Best: \textbf{triage:late}.\\
-    \textbf{Oracle:late} = per-slot optimal split (CMA-ES on the true simulator) + late migration. Strongest baseline, not an upper bound.
-  \end{block}
-\end{frame}
-
 % ===================================================================== 5
 \begin{frame}{Method: TD3, controlling only what needs planning}
   \begin{columns}[c]
@@ -135,6 +163,7 @@
         \item \key{Hybrid control}: TD3 outputs only the 3 migration fractions; the triage rule splits resources.
         \item Every agent trained at $\gamma=0.98$ and $\gamma=0$: the pair isolates the value of planning.
         \item Also tested: DDPG, SAC, PPO, DQN. 10 seeds each.
+        \item \textbf{Baselines}: rules = split + migrate at the \emph{edge} or just after (\emph{late}); \textbf{oracle:late} = per-slot optimal split + late migration.
       \end{itemize}
     \end{column}
     \begin{column}{0.5\textwidth}
@@ -176,7 +205,7 @@
         \item vs.\ best rule: \up{+31.1} [27.4, 35.0]
         \item vs.\ per-slot oracle: \up{+12.4} [7.8, 17.2]
         \item Missed deadlines: \key{18.8\%} vs.\ 21.2\%
-        \item Myopic TD3 \alert{never migrates}.
+        \item Myopic TD3 \alert{never migrates}: the cost is now, the benefit later.
       \end{itemize}
     \end{column}
   \end{columns}
