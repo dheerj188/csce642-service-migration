@@ -3,29 +3,12 @@
 \usefonttheme{professionalfonts}
 \setbeamertemplate{navigation symbols}{}
 
-% ---------- colours ----------
-\definecolor{tamu}{HTML}{500000}
-\definecolor{hlbg}{HTML}{F6E3B4}   % highlight: what we added
+% ---------- colours (standard Madrid theme; these are only for text emphasis) ----------
+\definecolor{accent}{rgb}{0.2,0.2,0.7}   % Madrid's structure blue
+\definecolor{hlbg}{HTML}{F6E3B4}         % highlight: what we added
 \definecolor{good}{HTML}{1F6E43}
 \definecolor{bad}{HTML}{A12A2A}
 \definecolor{muted}{HTML}{6B6B6B}
-\setbeamercolor{structure}{fg=tamu}
-\setbeamercolor{palette primary}{bg=tamu,fg=white}
-\setbeamercolor{palette secondary}{bg=tamu!85!black,fg=white}
-\setbeamercolor{palette tertiary}{bg=tamu!70!black,fg=white}
-\setbeamercolor{palette quaternary}{bg=tamu!60!black,fg=white}
-\setbeamercolor{title}{bg=tamu,fg=white}
-\setbeamercolor{frametitle}{bg=tamu,fg=white}
-\setbeamercolor{block title}{bg=tamu,fg=white}
-\setbeamercolor{block body}{bg=tamu!5}
-\setbeamercolor{block title alerted}{bg=bad,fg=white}
-\setbeamercolor{block body alerted}{bg=bad!6}
-\setbeamercolor{block title example}{bg=good,fg=white}
-\setbeamercolor{block body example}{bg=good!6}
-\setbeamercolor{alerted text}{fg=bad}
-\setbeamercolor{item}{fg=tamu}
-\setbeamertemplate{itemize items}[circle]
-\setbeamertemplate{enumerate items}[default]
 
 % ---------- packages ----------
 \usepackage{amsmath,amssymb}
@@ -42,13 +25,13 @@
 \newcommand{\old}[1]{\textcolor{muted}{#1}}
 \newcommand{\up}[1]{\textcolor{good}{\textbf{#1}}}
 \newcommand{\down}[1]{\textcolor{bad}{\textbf{#1}}}
-\newcommand{\key}[1]{\textcolor{tamu}{\textbf{#1}}}
+\newcommand{\key}[1]{\textcolor{accent}{\textbf{#1}}}
 \newcommand{\ci}[2]{{\scriptsize\,[#1,\,#2]}}
 
-\lstset{language=Python,basicstyle=\ttfamily\scriptsize,keywordstyle=\color{tamu}\bfseries,
+\lstset{language=Python,basicstyle=\ttfamily\scriptsize,keywordstyle=\color{accent}\bfseries,
   commentstyle=\color{muted}\itshape,stringstyle=\color{good},showstringspaces=false,
   columns=fullflexible,keepspaces=true,frame=single,rulecolor=\color{muted!50},
-  backgroundcolor=\color{tamu!3},xleftmargin=2pt,xrightmargin=2pt}
+  backgroundcolor=\color{accent!3},xleftmargin=2pt,xrightmargin=2pt}
 
 \title[When Does Planning Pay Off?]{When Does Planning Pay Off?}
 \subtitle{Sequential Service Migration and Resource Allocation\\in Vehicular Edge Networks}
@@ -185,7 +168,7 @@
     \begin{column}{0.54\textwidth}
       \centering
       \begin{tikzpicture}[x=0.8cm,y=0.85cm,
-        srv/.style={draw,rounded corners=2pt,fill=tamu!8,minimum width=2.5cm,minimum height=0.55cm,font=\scriptsize},
+        srv/.style={draw,rounded corners=2pt,fill=accent!8,minimum width=2.5cm,minimum height=0.55cm,font=\scriptsize},
         rsu/.style={draw,fill=gray!15,minimum width=0.4cm,minimum height=0.3cm,font=\tiny,inner sep=1pt},
         >={Stealth[length=1.5mm]}]
         \draw[thick] (0,0) -- (10,0);
@@ -196,7 +179,7 @@
         \foreach \i in {1,...,5} { \draw[gray] (A.south) -- (r\i.north); }
         \foreach \i in {6,...,10} { \draw[gray] (B.south) -- (r\i.north); }
         \draw[<->,thick,blue!60!black] (A.east) -- (B.west); \node[font=\tiny,blue!60!black] at (5,1.45) {backhaul $+\beta$};
-        \draw[->,thick,tamu] (A.north) to[bend left=20] node[above,font=\tiny]{migrate: $c_m$ + one slot down} (B.north);
+        \draw[->,thick,accent] (A.north) to[bend left=20] node[above,font=\tiny]{migrate: $c_m$ + one slot down} (B.north);
         \node[font=\tiny] at (0.3,-0.35) {0 km};
         \node[font=\tiny] at (9.6,-0.35) {10 km};
         \node[font=\tiny] at (5,-0.8) {zone edge};
@@ -513,12 +496,12 @@
       \begin{tikzpicture}[node distance=0.55cm and 0.4cm,
         box/.style={draw,rounded corners=3pt,align=center,font=\scriptsize,minimum width=4.3cm,inner sep=4pt},
         >={Stealth[length=2mm]}]
-        \node[box,fill=tamu!10] (llm) {\textbf{Improvement:} LLM (Claude Opus 5.5)\\writes 4 short Python policies\\obs $\to$ migration threshold per group};
+        \node[box,fill=accent!10] (llm) {\textbf{Improvement:} LLM (Claude Opus 5.5)\\writes 4 short Python policies\\obs $\to$ migration threshold per group};
         \node[box,fill=gray!10,below=of llm] (chk) {Static check of the code,\\run in separate worker processes};
         \node[box,fill=good!10,below=of chk] (eval) {\textbf{Evaluation (exact):} discounted return\\on 12 training episodes, true simulator};
         \draw[->,thick] (llm) -- (chk);
         \draw[->,thick] (chk) -- (eval);
-        \draw[->,thick,tamu] (eval.east) -- ++(0.45,0) |- node[pos=0.25,right,font=\scriptsize,align=left]{scores +\\best code\\so far} (llm.east);
+        \draw[->,thick,accent] (eval.east) -- ++(0.45,0) |- node[pos=0.25,right,font=\scriptsize,align=left]{scores +\\best code\\so far} (llm.east);
         \node[font=\scriptsize,below=0.2cm of eval] {8 rounds; test episodes used once, at the end};
       \end{tikzpicture}
     \end{column}
@@ -641,7 +624,7 @@ def policy(s):
 % =====================================================================
 \begin{frame}
   \centering
-  {\Large\color{tamu}\textbf{Thank you}}\\[14pt]
+  {\Large\color{accent}\textbf{Thank you}}\\[14pt]
   \small
   Code, results and report:\\
   \url{https://github.com/dheerj188/csce642-service-migration}\\[10pt]
