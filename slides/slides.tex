@@ -269,7 +269,7 @@
       \raggedright\small
       \begin{itemize}
         \item The rule moves everyone at once, so A's compute overflows.
-        \item TD3 \key{spreads} migrations around the edge and migrates earlier when A is loaded.
+        \item TD3 \key{spreads} migrations around the edge instead of moving them all at once.
       \end{itemize}
     \end{column}
   \end{columns}
@@ -321,8 +321,8 @@
     \begin{column}{0.52\textwidth}
       \small
       \begin{itemize}
-        \item 2D grid: \up{+19.1} over the best rule, better on all 20 test episodes.
-        \item Corridor: 1188.9, level with hybrid TD3.
+        \item 2D grid: \up{+19.2} over the best rule (mean of 3 searches, +18.1 to +20.3).
+        \item Corridor (separate search): 1188.9, level with hybrid TD3.
         \item Scored on one-slot rewards instead: \down{$-212.0$}. \key{Planning still matters.}
       \end{itemize}
       \begin{block}{Where the field is going}
@@ -341,7 +341,7 @@
     \item Making actions reach the next state turns it into a \key{sequential MDP}.
     \item There, \key{planning is crucial}: TD3 ($\gamma=0.98$) beats the best rule by \textbf{+31.1} and a per-slot oracle by \textbf{+12.4}; the myopic agent never migrates.
     \item It wins on \key{timing}, not on the resource split.
-    \item In 2D, plain TD3 fails; an \key{LLM-written policy} (+19.1) and TD3 anchored to it (+12.6) succeed.
+    \item In 2D, plain TD3 fails; an \key{LLM-written policy} (+19.2) and TD3 anchored to it (+12.6) succeed.
   \end{enumerate}
   \vspace{8pt}
   \centering\small
