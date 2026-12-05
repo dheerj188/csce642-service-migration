@@ -1,0 +1,13 @@
+{
+ "thinking_summary": "dry run",
+ "candidates": [
+  {
+   "idea": "linear in backlog (0.25) and crossed candidates (-0.26)",
+   "code": "def potential(s):\n    return 0.25 * sum(s['backlog']) + -0.26 * sum(g['across'] for g in s['groups'])\n"
+  },
+  {
+   "idea": "linear in backlog (1.28) and crossed candidates (0.21)",
+   "code": "def potential(s):\n    return 1.28 * sum(s['backlog']) + 0.21 * sum(g['across'] for g in s['groups'])\n"
+  }
+ ]
+}

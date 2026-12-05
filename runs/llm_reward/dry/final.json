@@ -1,0 +1,8 @@
+{
+ "best_id": "no_shaping",
+ "best_idea": "plain TD3 (Phi = 0)",
+ "best_score": 1100.0917237143358,
+ "no_shaping": 1100.0917237143358,
+ "spent_usd": 0.0,
+ "minutes": 0.5
+}

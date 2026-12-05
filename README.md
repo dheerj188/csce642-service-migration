@@ -29,6 +29,7 @@ mec/        the Python package: environments, agents, baselines, oracle
 scripts/    training, evaluation and figure scripts (run from the repository root)
 tests/      92 unit tests
 results/    saved per-episode results behind every table and figure
+runs/       the trained models (actor.pt) and training histories behind every table
 data/       the capstone's open-loop time series
 docs/       detailed documentation
 report/     the report (LaTeX and PDF)
@@ -41,6 +42,7 @@ slides/     the presentation (Beamer and PDF)
 | `scripts/` | One script per experiment (table below) and `train_td3.py`, the trainer for TD3, DDPG, SAC and PPO |
 | `tests/` | 92 unit tests (`pytest`), including parity with the capstone's Julia code |
 | `results/` | Saved results; `results/figures/neurips/` holds the report's figures |
+| `runs/` | Trained models (`actor.pt`) and training histories (`history.json`) of every run in the report, about 170 MB |
 | `data/time_series_data/` | The capstone's open-loop time series, used only by the diagnosis (Section 3 of the report) |
 | `docs/details.md` | Detailed documentation of the environments, the design choices and the calibration |
 | `report/` | The report (`main.tex`, NeurIPS style) and its PDF; `main_ieee.tex` is an older IEEE-format version |
@@ -48,16 +50,21 @@ slides/     the presentation (Beamer and PDF)
 ## Setup
 
 ```sh
-python -m venv .venv && .venv/bin/pip install -r requirements.txt   # also installs the mec package
-.venv/bin/python -m pytest                                          # 92 tests, about 1-2 minutes
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt   # also installs the mec package
+.venv/bin/python -m pytest                                              # 92 tests, about 1-2 minutes
 ```
 
-Everything runs on a laptop CPU. No GPU is needed.
+`requirements.txt` pins the exact package versions used for every experiment, with Python 3.12. Everything runs
+on a laptop CPU. No GPU is needed.
 
 ## Reproducing the results
 
-All commands run from the repository root. Trained models (`runs/`) are not in the repository. The training scripts
-recreate them, and the evaluation scripts write the JSON files in `results/` that the tables and figures use.
+All commands run from the repository root. The trained models of every run are included in `runs/`, so the
+evaluation scripts (tables, behavior, service metrics, generalization, figures) reproduce the report's numbers
+directly, in minutes, without retraining. They write the JSON files in `results/` that the tables and figures use.
+
+The training scripts skip any run whose `runs/.../history.json` already exists. To retrain from scratch, move
+`runs/` aside first; all corridor runs take about 9-14 hours on a laptop with 5 parallel workers.
 
 | Report | Command |
 |---|---|
@@ -75,6 +82,16 @@ recreate them, and the evaluation scripts write the JSON files in `results/` tha
 
 A single TD3 run takes about 6 minutes:
 `.venv/bin/python scripts/train_td3.py --help`.
+
+**The LLM parts and API keys.** No API key is stored in this repository. Only the LLM searches themselves
+(`scripts/llm_search.py`, `scripts/llm_reward_search.py`) call the Anthropic API; they read `ANTHROPIC_API_KEY`
+from the environment, and each search cost under $1. Everything else runs without a key:
+
+- every prompt, response and candidate policy of our searches is saved in `results/llm/`, and the final
+  policies are in `runs/llm_rl/anchor_llm.py` (LLM-written) and `runs/llm_rl/anchor_rule.py` (the rule);
+- `sh scripts/run_llm_rl_pipeline.sh` trains the LLM-anchored TD3 runs from these saved policies; it calls the
+  API only if `runs/llm_rl/reward_search/best_potential.py` is missing, and that file is included;
+- `scripts/llm_search.py --dry-run` runs the whole search loop with random proposals and no API calls.
 
 ## Credits
 
